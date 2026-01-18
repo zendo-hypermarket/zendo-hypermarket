@@ -1,31 +1,17 @@
 import React from "react";
 import { ShoppingCart, Eye, Heart, Check } from "lucide-react";
-
-// Types
-type Product = {
-  id: number;
-  name: string;
-  mainCategory: string;
-  subCategory: string;
-  brand: string;
-  image: string;
-  price: number;
-  originalPrice?: number;
-  rating: number;
-  discount?: string;
-  badge?: string;
-  discountColor?: string;
-  badgeColor?: string;
-};
+import { ProductType } from "@/src/redux/product/slice";
+import { useSelector } from "react-redux";
+import { RootState } from "@/src/redux";
 
 interface ProductCardProps {
-  product: Product;
-  hoveredCard: number | null;
-  setHoveredCard: (id: number | null) => void;
-  addedItems: number[];
-  wishlistItems: number[];
-  handleAddToCart: (id: number) => void;
-  handleToggleWishlist: (id: number) => void;
+  product: ProductType;
+  hoveredCard: string | null;
+  setHoveredCard: (id: string | null) => void;
+  addedItems: string[];
+  // wishlistItems: string[];
+  handleAddToCart: (id: string) => void;
+  handleToggleWishlist: (id: string) => void;
   onClick?: () => void;
 }
 
@@ -34,24 +20,34 @@ const ProductCard: React.FC<ProductCardProps> = ({
   hoveredCard,
   setHoveredCard,
   addedItems = [],
-  wishlistItems = [],
+  // wishlistItems = [],
   handleAddToCart,
   handleToggleWishlist,
   onClick,
 }) => {
   // Guard Clause
-  if (!product) {
+  if (!product || !product._id) {
     return null;
   }
 
-  const isHovered = hoveredCard === product.id;
-  const isAdded = addedItems.includes(product.id);
-  const isWishlisted = wishlistItems.includes(product.id);
+  const cartItems = useSelector((s: RootState) => s.cart.items);
+  const wishlistItems = useSelector((s: RootState) => s.wishlist.items);
+
+  const isAdded = cartItems.some((item) => item.product._id === product._id);
+  const isWishlisted = wishlistItems.some((item) => item._id === product._id);
+
+  const isHovered = hoveredCard === product._id;
+
+   const productName = product.name?.en || "Product";
+
+  const categoryName = product.categoryId?.name?.en || "Uncategorized";
+
+  const brandName = product.brandId?.name?.en || "";
 
   return (
     <div
       className="group relative flex flex-col bg-white border-2 border-black rounded-lg overflow-hidden h-full cursor-pointer"
-      onMouseEnter={() => setHoveredCard(product.id)}
+      onMouseEnter={() => setHoveredCard(product._id)}
       onMouseLeave={() => setHoveredCard(null)}
       onClick={onClick}
     >
@@ -74,14 +70,13 @@ const ProductCard: React.FC<ProductCardProps> = ({
         {/* Image */}
         <img
           src={product.image || "/placeholder.svg"}
-          alt={product.name}
+          alt={productName}
           className={`w-full h-full object-contain p-4 transition-transform duration-500 ${
             isHovered ? "scale-110" : "scale-100"
           }`}
         />
 
-        {/* Action Overlay (Visible on hover for desktop, always accessible via corner tap on mobile if needed) */}
-        {/* On mobile, we might want these always visible or accessible. For this design, let's keep the overlay style but make it touch-friendly */}
+        {/* Action Overlay */}
         <div
           className={`absolute inset-0 bg-black/5 transition-opacity duration-300 flex items-center justify-center gap-2 z-10 ${
             isHovered ? "opacity-100" : "opacity-0 pointer-events-none"
@@ -90,7 +85,7 @@ const ProductCard: React.FC<ProductCardProps> = ({
           <button
             onClick={(e) => {
               e.stopPropagation();
-              console.log("Quick view:", product.id);
+              console.log("Quick view:", product._id);
             }}
             className="w-9 h-9 bg-white border-2 border-black rounded flex items-center justify-center text-black hover:bg-black hover:text-[#bce201] transition-colors"
             title="Quick View"
@@ -101,7 +96,7 @@ const ProductCard: React.FC<ProductCardProps> = ({
           <button
             onClick={(e) => {
               e.stopPropagation();
-              handleToggleWishlist(product.id);
+              handleToggleWishlist(product._id);
             }}
             className={`w-9 h-9 border-2 border-black rounded flex items-center justify-center transition-colors ${
               isWishlisted
@@ -118,15 +113,20 @@ const ProductCard: React.FC<ProductCardProps> = ({
       {/* --- Product Details --- */}
       <div className="p-3 flex flex-col flex-grow justify-between">
         <div>
-          {/* Subcategory (Small Label) */}
+          {/* Category Label */}
           <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">
-            {product.subCategory}
+            {categoryName}
           </p>
 
           {/* Title */}
           <h3 className="text-sm md:text-base font-bold text-black leading-tight mb-2 line-clamp-2 group-hover:text-[#bce201] transition-colors">
-            {product.name}
+            {productName}
           </h3>
+
+          {/* Brand (Optional) */}
+          {brandName && (
+            <p className="text-[10px] text-gray-500 mb-1">Brand: {brandName}</p>
+          )}
         </div>
 
         {/* Price & Add Button */}
@@ -134,7 +134,7 @@ const ProductCard: React.FC<ProductCardProps> = ({
           {/* Price Block */}
           <div className="flex items-baseline gap-2">
             <span className="text-lg font-black text-black">
-              {product.price?.toFixed(2)}{" "}
+              {product.price?.toFixed(2) || "0.00"}{" "}
               <span className="text-[10px] font-medium">SAR</span>
             </span>
             {product.originalPrice && (
@@ -146,7 +146,10 @@ const ProductCard: React.FC<ProductCardProps> = ({
 
           {/* Add to Cart Button (Full Width) */}
           <button
-            onClick={() => handleAddToCart(product.id)}
+            onClick={(e) => {
+              e.stopPropagation();
+              handleAddToCart(product._id);
+            }}
             className={`w-full py-2.5 rounded border-2 border-black font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-colors ${
               isAdded
                 ? "bg-[#bce201] text-black"

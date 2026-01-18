@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { Wix_Madefor_Display } from "next/font/google";
-import Navbar from "@/app/components/layouts/Header";
+import Navbar from "@/src/app/components/layouts/Header";
 import Footer from "./components/layouts/Footer";
+import { ReduxStoreProvider } from "../redux/provider";
+import HydrateStore from "../redux/hydrate/hydrateStore";
+import { Toaster } from "react-hot-toast";
 
 export const metadata: Metadata = {
   title: "Zendo Hypermarket Saudia B2B | Wholesale & Bulk Orders",
@@ -106,9 +109,13 @@ export default function RootLayout({
         />
       </head>
       <body className={`antialiased ${wixMadeforDisplay.variable}  `}>
-        <Navbar />
-        {children}
-        <Footer />
+        <ReduxStoreProvider>
+          <HydrateStore />
+          <Navbar />
+          <Toaster position="top-right" reverseOrder={false} />
+          {children}
+          <Footer />
+        </ReduxStoreProvider>
       </body>
     </html>
   );

@@ -28,7 +28,7 @@ export const products: Product[] = [
     originalPrice: 19.0,
     rating: 0,
     discount: "10%",
-    discountColor: "bg-teal-600",
+    discountColor: "bg-black",
   },
   {
     id: 2,
