@@ -7,6 +7,8 @@ import { clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 import Image from "next/image";
 import Link from "next/link";
+import { useSelector } from "react-redux";
+import { RootState } from "@/src/redux";
 
 // --- Utility ---
 function cn(...inputs: unknown[]) {
@@ -16,7 +18,17 @@ function cn(...inputs: unknown[]) {
 export default function Header() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [cartItems] = useState(3); // Example state
+  const [isMounted, setIsMounted] = useState(false);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
+  const totalQuantity = useSelector((state: RootState) =>
+    state.cart.items.reduce((acc, item) => acc + item.quantity, 0)
+  );
+
+  const cartCount = isMounted ? totalQuantity : 0;
 
   // Handle scroll effect
   useEffect(() => {
@@ -101,7 +113,6 @@ export default function Header() {
             {/* 1. Left: Logo */}
             <Link href="/" className="relative group shrink-0">
               <div className="flex items-center gap-1">
-               
                 <Image
                   src="/logo.png"
                   alt="Zendo Market Logo"
@@ -141,7 +152,6 @@ export default function Header() {
                 </a>
               </div>
 
-
               <div className="flex items-center gap-3">
                 {/* Track Order (Desktop) */}
                 <button
@@ -152,20 +162,22 @@ export default function Header() {
                 </button>
 
                 {/* Wishlist - Updated Colors */}
-                <button className="hidden sm:flex items-center justify-center w-10 h-10 rounded-full border-2 border-black bg-[#bce201] text-black hover:bg-black hover:text-[#bce201] transition-all hover:-translate-y-1 hover:shadow-[2px_2px_0px_0px_#000]">
-                  <Heart size={18} />
-                </button>
+                <Link href="/wishlist" className="relative">
+                  <button className="hidden sm:flex items-center justify-center w-10 h-10 rounded-full border-2 border-black bg-[#bce201] text-black hover:bg-black hover:text-[#bce201] transition-all hover:-translate-y-1 hover:shadow-[2px_2px_0px_0px_#000]">
+                    <Heart size={18} />
+                  </button>
+                </Link>
 
                 {/* Cart */}
-               <Link href="/cart" className="relative">
-                 <button className="relative flex items-center justify-center w-10 h-10 rounded-full border-2 border-black bg-black text-[#bce201] hover:bg-[#bce201] hover:text-black transition-all hover:-translate-y-1 hover:shadow-[2px_2px_0px_0px_#000]">
-                  <ShoppingCart size={18} />
-                  {cartItems > 0 && (
-                    <span className="absolute -top-2 -right-2 bg-white text-black text-[10px] font-bold w-5 h-5 flex items-center justify-center rounded-full border-2 border-black shadow-sm">
-                      {cartItems}
-                    </span>
-                  )}
-                </button>
+                <Link href="/cart" className="relative">
+                  <button className="relative flex items-center justify-center w-10 h-10 rounded-full border-2 border-black bg-black text-[#bce201] hover:bg-[#bce201] hover:text-black transition-all hover:-translate-y-1 hover:shadow-[2px_2px_0px_0px_#000]">
+                    <ShoppingCart size={18} />
+                    {isMounted && totalQuantity > 0 && (
+                      <span className="absolute -top-2 -right-2 bg-white text-black text-[10px] font-bold w-5 h-5 flex items-center justify-center rounded-full border-2 border-black shadow-sm">
+                        {cartCount}
+                      </span>
+                    )}
+                  </button>
                 </Link>
 
                 {/* Mobile Menu Toggle */}

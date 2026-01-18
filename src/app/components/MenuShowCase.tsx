@@ -11,6 +11,8 @@ import {
 } from "lucide-react";
 import { clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { useSelector } from "react-redux";
+import { RootState } from "@/src/redux";
 
 // --- Utility ---
 function cn(...inputs: unknown[]) {
@@ -47,43 +49,32 @@ function useOnScreen(
   return isIntersecting;
 }
 
-// --- Data ---
-const categories = [
-  {
-    id: 1,
-    icon: Coffee,
-    title: "Beverages",
-    description: "Refreshing drinks for every occasion.",
-    items: ["Coffee", "Tea", "Juice"],
-  },
-  {
-    id: 2,
-    icon: Milk,
-    title: "Dairy & Eggs",
-    description: "Fresh milk, yogurt, and farm-fresh eggs.",
-    items: ["Milk", "Cheese", "Butter"],
-  },
-  {
-    id: 3,
-    icon: Spray,
-    title: "Cleaning",
-    description: "Solutions for a spotless sparkling home.",
-    items: ["Detergent", "Tools", "Sprays"],
-  },
-  {
-    id: 4,
-    icon: Package,
-    title: "Pantry",
-    description: "Staples, canned goods, and preserved essentials.",
-    items: ["Rice", "Pasta", "Canned"],
-  },
-];
+// --- Icon Mapping ---
+const iconMap: Record<
+  string,
+  React.ComponentType<{ size?: number; strokeWidth?: number }>
+> = {
+  coffee: Coffee,
+  beverages: Coffee,
+  dairy: Milk,
+  milk: Milk,
+  cleaning: Spray,
+  pantry: Package,
+  default: Package,
+};
+
+// Helper to get icon based on category name
+function getCategoryIcon(
+  categoryName: string
+): React.ComponentType<{ size?: number; strokeWidth?: number }> {
+  const normalized = categoryName.toLowerCase();
+  return iconMap[normalized] || iconMap.default;
+}
 
 // --- Card Component ---
 interface FeatureCardProps {
   feature: {
-    id: number;
-    icon: React.ComponentType<{ size?: number; strokeWidth?: number }>;
+    id: number | string;
     title: string;
     description: string;
     items: string[];
@@ -94,7 +85,7 @@ interface FeatureCardProps {
 
 function FeatureCard({ feature, index, showAnimation }: FeatureCardProps) {
   const [isHovered, setIsHovered] = useState(false);
-  const Icon = feature.icon;
+  const Icon = getCategoryIcon(feature.title);
 
   return (
     <div
@@ -144,7 +135,7 @@ function FeatureCard({ feature, index, showAnimation }: FeatureCardProps) {
             {feature.description}
           </p>
           <div className="space-y-2 border-t-2 border-black/10 pt-4 mt-auto">
-            {feature.items.map((item: string, i: number) => (
+            {feature?.items?.map((item: string, i: number) => (
               <div
                 key={i}
                 className="flex items-center text-xs md:text-sm font-bold uppercase tracking-wider opacity-75"
@@ -163,8 +154,21 @@ function FeatureCard({ feature, index, showAnimation }: FeatureCardProps) {
 // --- Main Layout ---
 export default function FeatureCardsGrid() {
   const ref = useRef<HTMLDivElement | null>(null);
-  // Only trigger animation when the container hits the viewport
   const isVisible = useOnScreen(ref, "-50px");
+
+  const categories = useSelector((state: RootState) => state.category.data);
+  const loading = useSelector((state: RootState) => state.category.loading);
+
+  const displayCategories =
+    categories?.slice(0, 4).map((category, index) => ({
+      id: index,
+      title: category.name.en,
+      description: `Explore the best ${category.name.en} products.`,
+      items:
+        category.subCategories
+          ?.flatMap((sub) => sub.items?.map((item) => item.en) || [])
+          ?.slice(0, 5) || [],
+    })) || [];
 
   return (
     <div className="min-h-screen w-full bg-white text-black font-sans selection:bg-black selection:text-[#bce201]">
@@ -204,7 +208,7 @@ export default function FeatureCardsGrid() {
           ref={ref}
           className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 md:gap-8"
         >
-          {categories.map((category, index) => (
+          {displayCategories.map((category, index) => (
             <FeatureCard
               key={category.id}
               feature={category}

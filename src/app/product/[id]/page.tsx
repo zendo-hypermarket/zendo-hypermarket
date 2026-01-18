@@ -1,8 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams, notFound } from "next/navigation";
-import { products } from "../../data/sampleAApidata";
 import {
   Star,
   Minus,
@@ -16,6 +15,12 @@ import {
 import { clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 import Image from "next/image";
+import { useSelector } from "react-redux";
+import { RootState } from "@/src/redux";
+import { useAppDispatch } from "@/src/hooks/useDispatch";
+import { fetchProductById } from "@/src/redux/product/thunk";
+import { addToCart } from "@/src/redux/cart/slice";
+import { toggleWishlist } from "@/src/redux/wishlist/slice";
 
 function cn(...inputs: (string | undefined | null | false)[]): string {
   return twMerge(clsx(inputs));
@@ -23,32 +28,83 @@ function cn(...inputs: (string | undefined | null | false)[]): string {
 
 export default function ProductInnerPage() {
   const params = useParams();
-  const productId = Number(params.id);
+  const productId = params.id as string;
   const [quantity, setQuantity] = useState<number>(1);
-  const [isAdded, setIsAdded] = useState<boolean>(false);
-  const product = products.find((p) => p.id === productId);
-  if (!product) return notFound();
+  const [hasFetched, setHasFetched] = useState<boolean>(false);
 
-  // Reusable handlers
+  const dispatch = useAppDispatch();
+  const {
+    datas: products,
+    single,
+    loading,
+  } = useSelector((state: RootState) => state.product);
+  
+  const cartItems = useSelector((state: RootState) => state.cart.items);
+  const wishlistItems = useSelector((state: RootState) => state.wishlist.items);
+
+  const product = products.find((p) => p._id === productId) || single;
+
+  const isInCart = cartItems.some((item) => item.product._id === productId);
+  const isWishlisted = wishlistItems.some((item) => item._id === productId);
+
+  useEffect(() => {
+    if (productId) {
+      dispatch(fetchProductById(productId));
+      setHasFetched(true);
+    }
+  }, [dispatch, productId]);
+
+  if (loading && !product) {
+    return (
+      <div className="min-h-screen bg-white flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-16 h-16 border-4 border-black border-t-[#bce201] rounded-full animate-spin mx-auto mb-4"></div>
+          <p className="text-lg font-bold uppercase tracking-wider">
+            Loading Product...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!loading && hasFetched && !product) {
+    return notFound();
+  }
+
+  if (!product) {
+    return null;
+  }
+
   const handleQuantityChange = (delta: number) => {
     setQuantity((q) => Math.max(1, q + delta));
   };
+
   const handleAddToCart = () => {
-    setIsAdded(true);
-    setTimeout(() => setIsAdded(false), 2000);
+    if (!product) return;
+    
+    dispatch(addToCart({ product, quantity }));
+    setQuantity(1);
+  };
+
+  const handleToggleWishlist = () => {
+    if (!product) return;
+    
+    dispatch(toggleWishlist(product));
   };
 
   return (
     <div className="min-h-screen bg-white text-black font-sans border-t-2 border-black selection:bg-[#bce201] selection:text-black relative">
-      <div className="absolute inset-0 opacity-[0.03] pointer-events-none bg-[radial-gradient(#000_1px,transparent_1px)] bg-size-[16px_16px]" />
+      <div className="absolute inset-0 opacity-[0.03] pointer-events-none bg-[radial-gradient(#000_1px,transparent_1px)] bg-[length:16px_16px]" />
       <main className="max-w-7xl mx-auto px-4 py-12 md:py-16 lg:px-8 relative z-10">
         {/* Breadcrumb */}
         <div className="mb-8 flex flex-wrap items-center gap-2 text-sm font-bold text-gray-500 uppercase tracking-wider">
           <span>Shop</span>
           <ChevronRight size={14} />
-          <span>{product.mainCategory}</span>
+          <span>{product.categoryId?.name?.en || "Category"}</span>
           <ChevronRight size={14} />
-          <span className="text-black">{product.subCategory}</span>
+          <span className="text-black">
+            {product.categoryId?.subCategories?.[0]?.name?.en ?? "N/A"}
+          </span>
         </div>
 
         <div className="lg:grid lg:grid-cols-2 lg:gap-16 items-start">
@@ -71,7 +127,7 @@ export default function ProductInnerPage() {
                     ? product.image
                     : "/" + product.image.replace(/^\//, "")
                 }
-                alt={product.name}
+                alt={product.name?.en || "Product"}
                 width={400}
                 height={400}
                 className="h-full w-full object-contain p-8 hover:scale-105 transition-transform duration-500"
@@ -85,18 +141,35 @@ export default function ProductInnerPage() {
               <div className="flex justify-between items-start gap-4">
                 <div>
                   <p className="text-sm font-bold text-[#bce201] uppercase tracking-widest bg-black inline-block px-2 py-0.5 mb-2">
-                    {product.brand}
+                    {product.brandId?.name?.en || "Brand"}
                   </p>
                   <h1 className="text-3xl md:text-4xl lg:text-5xl font-black tracking-tighter text-black uppercase leading-[1.1]">
-                    {product.name}
+                    {product.name?.en || "Product Name"}
                   </h1>
                 </div>
                 {/* Action Buttons */}
                 <div className="flex gap-3 shrink-0">
-                  <button className="w-10 h-10 flex items-center justify-center border-2 border-black rounded-full hover:bg-[#bce201] hover:shadow-[2px_2px_0px_0px_#000] transition-all">
-                    <Heart className="w-5 h-5" />
+                  <button
+                    onClick={handleToggleWishlist}
+                    aria-label={isWishlisted ? "Remove from wishlist" : "Add to wishlist"}
+                    className={cn(
+                      "w-10 h-10 flex items-center justify-center border-2 border-black rounded-full transition-all",
+                      isWishlisted
+                        ? "bg-[#bce201] shadow-[2px_2px_0px_0px_#000]"
+                        : "hover:bg-[#bce201] hover:shadow-[2px_2px_0px_0px_#000]"
+                    )}
+                  >
+                    <Heart 
+                      className={cn(
+                        "w-5 h-5",
+                        isWishlisted && "fill-black"
+                      )} 
+                    />
                   </button>
-                  <button className="w-10 h-10 flex items-center justify-center border-2 border-black rounded-full hover:bg-[#bce201] hover:shadow-[2px_2px_0px_0px_#000] transition-all">
+                  <button
+                    aria-label="Share product"
+                    className="w-10 h-10 flex items-center justify-center border-2 border-black rounded-full hover:bg-[#bce201] hover:shadow-[2px_2px_0px_0px_#000] transition-all"
+                  >
                     <Share2 className="w-5 h-5" />
                   </button>
                 </div>
@@ -149,6 +222,7 @@ export default function ProductInnerPage() {
                   <button
                     onClick={() => handleQuantityChange(-1)}
                     disabled={quantity <= 1}
+                    aria-label="Decrease quantity"
                     className="w-10 h-10 flex items-center justify-center rounded-lg hover:bg-gray-100 disabled:opacity-30 transition-colors"
                   >
                     <Minus className="w-4 h-4" />
@@ -158,6 +232,7 @@ export default function ProductInnerPage() {
                   </span>
                   <button
                     onClick={() => handleQuantityChange(1)}
+                    aria-label="Increase quantity"
                     className="w-10 h-10 flex items-center justify-center rounded-lg hover:bg-gray-100 transition-colors"
                   >
                     <Plus className="w-4 h-4" />
@@ -167,14 +242,14 @@ export default function ProductInnerPage() {
                   onClick={handleAddToCart}
                   className={cn(
                     "flex-1 h-14 rounded-xl font-black text-lg uppercase tracking-widest border-2 border-black transition-all duration-200 flex items-center justify-center gap-3 shadow-[4px_4px_0px_0px_#000]",
-                    isAdded
+                    isInCart
                       ? "bg-[#bce201] text-black translate-y-0 shadow-none"
                       : "bg-black text-white hover:bg-[#bce201] hover:text-black hover:-translate-y-1 hover:shadow-[6px_6px_0px_0px_#000] active:translate-y-0 active:shadow-none"
                   )}
                 >
-                  {isAdded ? (
+                  {isInCart ? (
                     <>
-                      <Check className="w-6 h-6" /> Added
+                      <Check className="w-6 h-6" /> In Cart
                     </>
                   ) : (
                     <>
@@ -192,7 +267,7 @@ export default function ProductInnerPage() {
                   Category
                 </span>
                 <span className="text-black font-bold text-lg">
-                  {product.mainCategory}
+                  {product.categoryId?.name?.en || "-"}
                 </span>
               </div>
               <div>
@@ -200,7 +275,7 @@ export default function ProductInnerPage() {
                   Type
                 </span>
                 <span className="text-black font-bold text-lg">
-                  {product.subCategory}
+                  {product.categoryId?.subCategories?.[0]?.name?.en ?? "-"}
                 </span>
               </div>
             </div>
